@@ -73,9 +73,29 @@
     .tm{font-size:.85rem;padding:6px}
     .dr{min-width:52px}
   }
+  /* הפתעה: הפועל ת"א מבטיחה מקום 1 */
+  tr.hta td{background:#fde3e1!important}
+  :root[data-theme=dark] tr.hta td{background:#4a1d1d!important}
+  @media (prefers-color-scheme: dark){ :root:not([data-theme=light]) tr.hta td{background:#4a1d1d!important} }
+  .lock{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:99px;background:#d71920;color:#fff;font-size:.7rem;font-weight:600;vertical-align:1px;white-space:nowrap}
+  #fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+  .bal{position:absolute;bottom:-140px;width:46px;height:58px;border-radius:50% 50% 48% 48%;background:radial-gradient(circle at 32% 28%,#ff8a80 0 12%,#e3191f 40%,#a80f14 100%);animation:rise var(--t) cubic-bezier(.3,.6,.4,1) var(--d) forwards}
+  .bal::before{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:7px solid #a80f14;transform:rotate(180deg)}
+  .bal::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:70px;background:rgba(120,120,120,.6)}
+  .bal.w{background:radial-gradient(circle at 32% 28%,#fff 0 14%,#f1f1f1 45%,#cfcfcf 100%)}
+  .bal.w::before{border-bottom-color:#cfcfcf}
+  @keyframes rise{0%{transform:translate(0,0) rotate(-4deg)}50%{transform:translate(var(--x),-60vh) rotate(5deg)}100%{transform:translate(calc(var(--x)*-.5),-130vh) rotate(-3deg)}}
+  #toast{position:fixed;top:16px;left:50%;transform:translate(-50%,-160%);z-index:60;width:min(92vw,440px);background:#d71920;color:#fff;border-radius:14px;padding:14px 18px 14px 44px;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:transform .5s cubic-bezier(.2,1.4,.4,1);pointer-events:auto}
+  #toast.show{transform:translate(-50%,0)}
+  #toast b{display:block;font-size:1.05rem;margin-bottom:2px}
+  #toast span{font-size:.9rem;opacity:.95}
+  #toast button{position:absolute;top:8px;left:8px;width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,255,255,.2);color:#fff;font-size:1rem}
+  @media (prefers-reduced-motion: reduce){ .bal{display:none} #toast{transition:none} }
 </style>
 </head>
 <body>
+<div id="fx"></div>
+<div id="toast" role="status" aria-live="polite"><button type="button" id="toastX" aria-label="סגירה">×</button><b>הפועל תל אביב מבטיחה את המקום הראשון!</b><span>אף קבוצה כבר לא יכולה לעקוף אותה עד סיום העונה הסדירה. עכשיו לפלייאוף.</span></div>
 <div class="wrap">
   <h1>ליגת העל — סימולטור טבלה</h1>
   <p class="sub" id="asof"></p>
@@ -137,18 +157,53 @@ function compute(){
   return sortTable(rows);
 }
 
+const HTA="הפועל תל אביב";
+let wasLocked=null;
+function remainingGames(){
+  const left={};
+  DATA.rounds.forEach((rd,ri)=>rd.matches.forEach((m,mi)=>{
+    if(picks[ri+"-"+mi]) return;
+    left[m.home]=(left[m.home]||0)+1; left[m.away]=(left[m.away]||0)+1;
+  }));
+  return left;
+}
+function htaLocked(rows){
+  const me=rows.find(r=>r.name===HTA); if(!me) return false;
+  const left=remainingGames();
+  return rows.every(r=>r.name===HTA || r.pts+3*(left[r.name]||0) < me.pts);
+}
+function celebrate(){
+  const t=document.getElementById("toast"); t.classList.add("show");
+  clearTimeout(celebrate.tm); celebrate.tm=setTimeout(()=>t.classList.remove("show"),7000);
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const fx=document.getElementById("fx"); fx.innerHTML="";
+  for(let i=0;i<22;i++){
+    const b=document.createElement("div"); b.className="bal"+(i%4===3?" w":"");
+    b.style.left=(Math.random()*94)+"%";
+    b.style.setProperty("--t",(4+Math.random()*2.5)+"s");
+    b.style.setProperty("--d",(Math.random()*1.4)+"s");
+    b.style.setProperty("--x",((Math.random()-.5)*120)+"px");
+    const s=.75+Math.random()*.5; b.style.scale=s;
+    fx.appendChild(b);
+  }
+  clearTimeout(celebrate.fx); celebrate.fx=setTimeout(()=>fx.innerHTML="",8500);
+}
 function renderTable(){
   const rows = compute();
+  const locked = htaLocked(rows);
+  if(wasLocked===false && locked) celebrate();
+  wasLocked = locked;
   const tb = document.getElementById("tbody"); tb.innerHTML="";
   rows.forEach((r,i)=>{
     const pos=i+1, diff=basePos[r.name]-pos;
     const tr=document.createElement("tr");
     tr.className = pos<=6 ? "champ" : "rel";
     if(pos===6) tr.classList.add("cut");
+    if(locked && r.name===HTA) tr.classList.add("hta");
     const mv = diff>0?`<span class="mv up">▲${diff}</span>`:diff<0?`<span class="mv down">▼${-diff}</span>`:`<span class="mv same">—</span>`;
-    tr.innerHTML = `<td class="team"><span class="pos">${pos}</span>${r.name}${r.ded?` <span class="ded">(<bdi dir="ltr">−${r.ded}</bdi>)</span>`:""}</td>
+    tr.innerHTML = `<td class="team"><span class="pos">${pos}</span>${r.name}${locked && r.name===HTA?'<span class="lock">מקום 1 מובטח</span>':""}${r.ded?` <span class="ded">(<bdi dir="ltr">−${r.ded}</bdi>)</span>`:""}</td>
       <td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td>
-      <td dir="ltr">${r.gf}-${r.ga}</td><td class="pts">${r.pts}</td><td>${mv}</td>`;
+      <td dir="ltr" style="white-space:nowrap">${r.gf}-${r.ga}</td><td class="pts">${r.pts}</td><td>${mv}</td>`;
     tb.appendChild(tr);
   });
 }
@@ -183,6 +238,8 @@ document.addEventListener("click",e=>{
     if(!picks[id]) delete picks[id];
   } else if(b.dataset.clear!==undefined){
     Object.keys(picks).forEach(k=>{ if(k.startsWith(b.dataset.clear+"-")) delete picks[k]; });
+  } else if(b.id==="toastX"){
+    document.getElementById("toast").classList.remove("show"); return;
   } else if(b.dataset.nav){
     cur=Math.max(0,Math.min(DATA.rounds.length-1,cur+(+b.dataset.nav)));
     try{ localStorage.setItem(KEY+"-round",cur); }catch(e){}
