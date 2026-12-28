@@ -14,7 +14,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="claude:search" content="Interactive Israeli Premier League (Ligat Ha'Al) 2026/27 standings simulator in Hebrew. The page shows the league table with games, wins, draws, losses, goals, points and position changes, and lists the remaining regular-season rounds. Pick a home win, draw or away win for each match and the table recalculates up to the playoff split, with the top, middle or bottom six in a bar at the bottom while picking. Picks can be shared as a link. A football table predictor.">
+<meta name="claude:search" content="Interactive Israeli Premier League (Ligat Ha'Al) 2026/27 standings simulator in Hebrew. The page shows the league table with games, wins, draws, losses, goals, points and position changes, and lists the remaining regular-season rounds. Pick a home win, draw or away win for each match and the table recalculates up to the playoff split, with the top, middle or bottom six in a bar at the bottom while picking. Predictions are shared as a picture of the table with a link to the picks. A football table predictor.">
 <style>
   :root{
     --bg:#f3f5f9; --card:#fff; --ink:#1a2233; --muted:#6b7487;
@@ -104,7 +104,11 @@
   #shared[hidden]{display:none}
   #shared .btn{flex:none}
   .toolbar .btn,#shared .btn{min-height:44px}
-  #link{flex:1 1 100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:16px;direction:ltr}
+  #shot{margin:0 0 14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);text-align:center;font-size:.9rem}
+  #shot[hidden],#link[hidden]{display:none}
+  #shot p{margin:0 0 10px}
+  #shot img{display:block;width:100%;max-width:300px;height:auto;margin:0 auto;border-radius:8px}
+  #link{width:100%;margin:0 0 10px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:16px;direction:ltr}
   /* הפתעה: הפועל ת"א מבטיחה מקום 1 */
   tr.hta td{background:#fde3e1!important}
   :root[data-theme=dark] tr.hta td{background:#4a1d1d!important}
@@ -149,8 +153,8 @@
   <div class="toolbar">
     <button class="btn" id="resetAll">איפוס כל הבחירות</button>
     <button class="btn" id="share">שיתוף התחזית שלי</button>
-    <input id="link" aria-label="קישור לתחזית" readonly hidden>
   </div>
+  <div id="shot" hidden><p id="shotMsg" role="status"></p><input id="link" aria-label="קישור לתחזית" readonly hidden><img id="shotImg" alt="תמונה של הטבלה לפי התחזית"></div>
   <div id="shared" hidden><span>זו תחזית ששיתפו איתך. מה שתשנו כאן לא יישמר.</span><button class="btn" id="mine">לתחזית שלי</button></div>
 
   <div class="card tbl" id="tbl"><i id="mid"></i>
@@ -444,18 +448,61 @@ function renderRounds(){
   box.appendChild(c);
 }
 
-async function share(){
-  const url = SITE + encode(), btn = $("share"), box = $("link");
-  box.hidden = true;
-  if(navigator.share && matchMedia("(pointer: coarse)").matches){
-    try{ await navigator.share({title:"התחזית שלי לליגת העל", url}); return; }
-    catch(e){ if(e.name==="AbortError") return; }
+/* התמונה לשיתוף: הטבלה לפי הבחירות, תמיד בצבעים הבהירים */
+function drawTable(){
+  const rows = compute(), all = DATA.rounds.flatMap(r=>r.matches), n = all.filter(m=>picks[keyOf(m)]).length;
+  const W=1080, H=1350, R=W-50, ROW=70, c=document.createElement("canvas"), x=c.getContext("2d");
+  c.width=W; c.height=H; x.direction="rtl"; x.textBaseline="middle";
+  const box=(color,y,h)=>{ x.fillStyle=color; x.fillRect(0,y,W,h); };
+  const put=(s,at,y,size,color,align="right",weight=400)=>{
+    x.font=`${weight} ${size}px system-ui,"Segoe UI",Arial,sans-serif`; x.fillStyle=color; x.textAlign=align; x.fillText(s,at,y); };
+  const navy="#24497e", ink="#1a2233", grey="#6b7487";
+
+  box(navy,0,170);
+  const title = !all.length ? "הטבלה בסיום העונה הסדירה" : !n ? "טבלת ליגת העל כרגע" : shared ? "תחזית לסיום העונה הסדירה" : "התחזית שלי לסיום העונה הסדירה";
+  const sub = n && n<all.length ? `ליגת העל · לפי ${n} מתוך ${all.length} משחקים` : "ליגת העל "+DATA.season.replace("-","/");
+  put(title,W/2,66,60,"#fff","center",700); put(sub,W/2,128,36,"#fff","center");
+  box("#fff",170,H-170);
+  put("קבוצה",R-70,193,28,grey); put("שינוי",250,193,28,grey,"center"); put("נקודות",100,193,28,grey,"center");
+
+  let y=216;
+  rows.forEach((t,i)=>{
+    if(i===6){ box(navy,y,34); put("קו הפלייאוף",W/2,y+18,26,"#fff","center",600); y+=34; }
+    box(i<6?"#e8f0fb":"#fbeceb",y,ROW-2);
+    const m=y+ROW/2, d=basePos[t.name]-i-1;
+    put(i+1,R-20,m,34,grey,"center"); put(t.name,R-70,m,42,ink,"right",600); put(t.pts,100,m,46,ink,"center",700);
+    if(d){
+      const color=d>0?"#1f8a4c":"#c0392b", s=d>0?1:-1;
+      x.fillStyle=color; x.beginPath(); x.moveTo(274,m-13*s); x.lineTo(290,m+11*s); x.lineTo(258,m+11*s); x.fill();
+      put(Math.abs(d),232,m,36,color,"center",700);
+    } else put("–",250,m,36,grey,"center");
+    y+=ROW;
+  });
+  box(navy,y,H-y);
+  put("עשו תחזית משלכם:",W/2,y+36,30,"#fff","center"); x.direction="ltr";
+  put(SITE.replace("https://","").replace(/\/$/,""),W/2,y+82,42,"#fff","center",700);
+  return c.toDataURL("image/png");
+}
+
+function share(){
+  const url = SITE + encode(), src = drawTable(), touch = matchMedia("(pointer: coarse)").matches;
+  /* בלי המתנה לפני השיתוף: הטלפון מתיר אותו רק ישירות אחרי הלחיצה */
+  const file = new File([Uint8Array.from(atob(src.split(",")[1]), ch=>ch.charCodeAt(0))], "ligat-haal.png", {type:"image/png"});
+  if(touch && navigator.canShare && navigator.canShare({files:[file]})){
+    navigator.share({files:[file], text:(url===SITE ? "טבלת ליגת העל:" : shared ? "תחזית לליגת העל:" : "התחזית שלי לליגת העל:")+"\n"+url}).catch(e=>{ if(e.name!=="AbortError") showShot(src,url,false); });
+    return;
   }
-  try{
-    await navigator.clipboard.writeText(url);
-    btn.textContent = "הקישור הועתק";
-    clearTimeout(share.tm); share.tm = setTimeout(()=>btn.textContent="שיתוף התחזית שלי", 2500);
-  }catch(e){ box.value = url; box.hidden = false; box.focus(); box.select(); }
+  const saves = !touch && window.top===window;       /* בתוך מסגרת של אתר אחר אי אפשר להוריד */
+  if(saves){ const a=document.createElement("a"); a.href=src; a.download=file.name; a.click(); }
+  showShot(src,url,saves);
+}
+async function showShot(src,url,saved){
+  let copied = true;
+  try{ await navigator.clipboard.writeText(url); }catch(e){ copied = false; }
+  $("shotMsg").textContent = (saved ? "התמונה ירדה למחשב" : matchMedia("(pointer: coarse)").matches ? "כדי לשמור את התמונה, לחצו עליה לחיצה ארוכה" : "כדי לשמור את התמונה, לחצו עליה קליק ימני") +
+    (copied ? (saved ? " והקישור הועתק." : ". הקישור הועתק.") : ". זה הקישור:");
+  $("link").value = url; $("link").hidden = copied;
+  $("shotImg").src = src; $("shot").hidden = false;
 }
 
 document.addEventListener("click",e=>{
@@ -481,6 +528,7 @@ document.addEventListener("click",e=>{
     renderRounds(); return;
   } else if(b.id==="resetAll"){ picks={}; }
   else return;
+  $("shot").hidden = true;
   save(); renderTable(); renderRounds();
 });
 
@@ -488,7 +536,7 @@ document.addEventListener("click",e=>{
 function start(){
   const theirs = decode(location.hash);
   shared = !!theirs; picks = theirs || readOwn();
-  $("shared").hidden = !shared; $("link").hidden = true;
+  $("shared").hidden = !shared; $("shot").hidden = true;
   wasLocked = wasOut = last6 = null;
   renderTable(); renderRounds();
 }
