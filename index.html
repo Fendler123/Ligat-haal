@@ -14,7 +14,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="claude:search" content="Interactive Israeli Premier League (Ligat Ha'Al) 2026/27 standings simulator in Hebrew. The page shows the league table with games, wins, draws, losses, goals, points and position changes, and lists the remaining regular-season rounds. Pick a home win, draw or away win for each match and the table recalculates up to the playoff split, with the top six in a bar at the bottom while picking. Picks can be shared as a link. A football table predictor.">
+<meta name="claude:search" content="Interactive Israeli Premier League (Ligat Ha'Al) 2026/27 standings simulator in Hebrew. The page shows the league table with games, wins, draws, losses, goals, points and position changes, and lists the remaining regular-season rounds. Pick a home win, draw or away win for each match and the table recalculates up to the playoff split, with the top six or the bottom six in a bar at the bottom while picking. Picks can be shared as a link. A football table predictor.">
 <style>
   :root{
     --bg:#f3f5f9; --card:#fff; --ink:#1a2233; --muted:#6b7487;
@@ -32,7 +32,7 @@
   th .s{display:none}
   @media (max-width:560px){ th .f{display:none} th .s{display:inline} }
   body{margin:0;font-family:system-ui,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink)}
-  .wrap{max-width:860px;margin:0 auto;padding:20px 14px 100px}
+  .wrap{max-width:860px;margin:0 auto;padding:20px 14px 140px}
   h1{font-size:1.5rem;margin:0 0 4px}
   .sub{color:var(--muted);font-size:.9rem;margin:0 0 18px}
   .card{background:var(--card);border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:22px}
@@ -82,17 +82,23 @@
     .tm{font-size:.85rem;padding:6px}
     .dr{min-width:52px}
   }
-  /* שש הראשונות, צמוד למטה בזמן הבחירה */
+  /* שש הראשונות או שש האחרונות, צמוד למטה בזמן הבחירה */
   .tbl{position:relative}
   #mid{position:absolute;top:45%;width:1px;height:1px}
-  #top6{position:fixed;inset:auto 0 0 0;z-index:40;display:flex;justify-content:center;width:100%;padding:0;border:0;background:var(--head);color:#fff;box-shadow:0 -2px 10px rgba(0,0,0,.25);transform:translateY(110%);visibility:hidden;transition:transform .25s,visibility .25s}
-  #top6.show{transform:none;visibility:visible}
+  #bar{position:fixed;inset:auto 0 0 0;z-index:40;pointer-events:none;transform:translateY(110%);visibility:hidden;transition:transform .25s,visibility .25s}
+  #bar.show{transform:none;visibility:visible}
+  #bar button{pointer-events:auto;border:0;color:#fff}
+  #ends{display:flex;width:max-content;margin-right:14px;border-radius:10px 10px 0 0;overflow:hidden;box-shadow:0 -2px 10px rgba(0,0,0,.25)}
+  #ends button{min-width:72px;min-height:40px;padding:0 12px;font-size:.85rem;background:#5d6b84}
+  #ends button[aria-pressed=true]{background:var(--head);font-weight:700}
+  #top6{position:relative;display:flex;justify-content:center;width:100%;padding:0;background:var(--head)}
   #top6 span{flex:1 1 0;max-width:140px;padding:7px 2px;text-align:center;font-size:.75rem;line-height:1.25;white-space:nowrap}
+  @media (max-width:350px){ #top6 span{font-size:.68rem} }
   #top6 span+span{border-right:1px solid rgba(255,255,255,.2)}
   #top6 b{display:block;font-size:1rem;font-variant-numeric:tabular-nums}
   #top6 .new{animation:lit 1.2s}
   @keyframes lit{0%,40%{background:rgba(255,255,255,.35)}}
-  @media (prefers-reduced-motion: reduce){ #top6{transition:none} }
+  @media (prefers-reduced-motion: reduce){ #bar{transition:none} }
   #shared{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:10px 12px;border:1px solid var(--sel);border-radius:10px;background:var(--champ);font-size:.9rem}
   #shared[hidden]{display:none}
   #shared .btn{flex:none}
@@ -123,7 +129,7 @@
   @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
   .cf{position:absolute;top:-20px;width:9px;height:15px;border-radius:2px;animation:fall var(--t) linear var(--d) forwards}
   @keyframes fall{to{transform:translate(var(--x),110vh) rotate(var(--r))}}
-  #toast2{position:fixed;bottom:76px;left:50%;transform:translate(-50%,calc(100% + 100px));z-index:60;width:min(92vw,440px);background:#1a1a1a;color:#fff;border:3px solid #d71920;border-radius:14px;padding:14px 18px 14px 44px;box-shadow:0 10px 30px rgba(0,0,0,.3);transition:transform .5s cubic-bezier(.2,1.4,.4,1);pointer-events:auto}
+  #toast2{position:fixed;bottom:116px;left:50%;transform:translate(-50%,calc(100% + 140px));z-index:60;width:min(92vw,440px);background:#1a1a1a;color:#fff;border:3px solid #d71920;border-radius:14px;padding:14px 18px 14px 44px;box-shadow:0 10px 30px rgba(0,0,0,.3);transition:transform .5s cubic-bezier(.2,1.4,.4,1);pointer-events:auto}
   #toast2.show{transform:translate(-50%,0)}
   #toast2 b{display:block;font-size:1.05rem;margin-bottom:2px;color:#ff5a52}
   #toast2 span{font-size:.9rem}
@@ -162,7 +168,10 @@
   <p class="note">לחצו על הקבוצה המנצחת, או על "תיקו".</p>
   <div id="rounds"></div>
 </div>
-<button type="button" id="top6" title="חזרה לטבלה"></button>
+<div id="bar">
+  <div id="ends" role="group" aria-label="מה להציג בשורה"><button type="button" data-end="top">צמרת</button><button type="button" data-end="low">תחתית</button></div>
+  <button type="button" id="top6" title="חזרה לטבלה"></button>
+</div>
 
 <script src="data.js"></script>
 <script>
@@ -336,12 +345,14 @@ function renderTable(){
   renderTop6(rows);
 }
 
-let last6 = null;
+let last6 = null, low = false;
+try { low = localStorage.getItem(KEY+"-bar")==="low"; } catch(e){}
 function renderTop6(rows){
-  const six = rows.slice(0,6);
+  const from = low ? rows.length-6 : 0, six = rows.slice(from, from+6);
   $("top6").innerHTML = six.map((r,i)=>
-    `<span class="${last6 && last6[i]!==r.name ? "new" : ""}">${i+1}. ${r.name.replace("קרית שמונה",'ק"ש').replace(" ","<br>")}<b>${r.pts}</b></span>`).join("");
+    `<span class="${last6 && last6[i]!==r.name ? "new" : ""}">${from+i+1}. ${r.name.replace("קרית שמונה",'ק"ש').replace(" ","<br>")}<b>${r.pts}</b></span>`).join("");
   last6 = six.map(r=>r.name);
+  document.querySelectorAll("#ends button").forEach(b=>b.setAttribute("aria-pressed", (b.dataset.end==="low")===low));
 }
 
 let cur = 0;
@@ -392,6 +403,11 @@ document.addEventListener("click",e=>{
   } else if(b.id==="toast2X"){ $("toast2").classList.remove("show"); return; }
   else if(b.id==="toastX"){ $("toast").classList.remove("show"); return; }
   else if(b.id==="top6"){ $("tbl").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"}); return; }
+  else if(b.dataset.end){
+    low = b.dataset.end==="low"; last6 = null;
+    try{ localStorage.setItem(KEY+"-bar", b.dataset.end); }catch(e){}
+    renderTop6(compute()); return;
+  }
   else if(b.id==="share"){ share(); return; }
   else if(b.id==="mine"){ location.hash=""; return; }
   else if(b.dataset.nav){
@@ -416,7 +432,7 @@ $("asof").textContent = DATA.asof;
 start(); save();
 
 /* השורה הצמודה מופיעה רק כשראש הטבלה כבר לא על המסך */
-new IntersectionObserver(([x])=>$("top6").classList.toggle("show", !x.isIntersecting && x.boundingClientRect.top<0)).observe($("mid"));
+new IntersectionObserver(([x])=>$("bar").classList.toggle("show", !x.isIntersecting && x.boundingClientRect.top<0)).observe($("mid"));
 </script>
 </body>
 </html>
