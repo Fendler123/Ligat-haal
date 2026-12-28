@@ -1,0 +1,25 @@
+name: Update league table
+on:
+  schedule:            # UTC: a morning run, then evening runs after the matches
+    - cron: "23 4 * * *"
+    - cron: "23 17,19,21 * * *"
+  workflow_dispatch:
+  push:
+    paths: [update.py, .github/workflows/update.yml]
+permissions:
+  contents: write
+concurrency: update
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 update.py
+      - name: Save the new data
+        run: |
+          git diff --quiet -- data.js && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update league table" -- data.js
+          git push
