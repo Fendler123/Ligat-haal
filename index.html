@@ -92,6 +92,7 @@
   #toast button{position:absolute;top:8px;left:8px;width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,255,255,.2);color:#fff;font-size:1rem}
   @media (prefers-reduced-motion: reduce){ .bal{display:none} #toast{transition:none} }
   /* הפתעה: ביתר בפלייאוף התחתון */
+  .up6{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:99px;background:var(--head);color:#fff;font-size:.7rem;font-weight:600;vertical-align:1px;white-space:nowrap}
   .down{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:99px;background:#6b7487;color:#fff;font-size:.7rem;font-weight:600;vertical-align:1px;white-space:nowrap}
   tr.btr.shake td{animation:shake .6s ease 2}
   @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
@@ -226,8 +227,19 @@ function confetti(){
   }
   clearTimeout(confetti.fx); confetti.fx=setTimeout(()=>fx.querySelectorAll(".cf").forEach(e=>e.remove()),5500);
 }
+function playoffStatus(rows){
+  const left=remainingGames(), st={};
+  rows.forEach(t=>{
+    const max=t.pts+3*(left[t.name]||0);
+    const threats=rows.filter(r=>r.name!==t.name && r.pts+3*(left[r.name]||0)>=t.pts).length;
+    const above=rows.filter(r=>r.name!==t.name && r.pts>max).length;
+    st[t.name]= threats<=5 ? "up" : above>=6 ? "down" : "";
+  });
+  return st;
+}
 function renderTable(){
   const rows = compute();
+  const st = playoffStatus(rows);
   const out = btrOut(rows);
   const boom = wasOut===false && out;
   if(boom) confetti();
@@ -244,7 +256,7 @@ function renderTable(){
     if(locked && r.name===HTA) tr.classList.add("hta");
     if(out && r.name===BTR){ tr.classList.add("btr"); if(boom) tr.classList.add("shake"); }
     const mv = diff>0?`<span class="mv up">▲${diff}</span>`:diff<0?`<span class="mv down">▼${-diff}</span>`:`<span class="mv same">—</span>`;
-    tr.innerHTML = `<td class="team"><span class="pos">${pos}</span>${r.name}${locked && r.name===HTA?'<span class="lock">מקום 1 מובטח</span>':""}${out && r.name===BTR?'<span class="down">פלייאוף תחתון</span>':""}${r.ded?` <span class="ded">(<bdi dir="ltr">−${r.ded}</bdi>)</span>`:""}</td>
+    tr.innerHTML = `<td class="team"><span class="pos">${pos}</span>${r.name}${locked && r.name===HTA?'<span class="lock">מקום 1 מובטח</span>':""}${locked && r.name===HTA?"":st[r.name]==="up"?'<span class="up6">פלייאוף עליון</span>':st[r.name]==="down"?'<span class="down">פלייאוף תחתון</span>':""}${r.ded?` <span class="ded">(<bdi dir="ltr">−${r.ded}</bdi>)</span>`:""}</td>
       <td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td>
       <td dir="ltr" style="white-space:nowrap">${r.gf}-${r.ga}</td><td class="pts">${r.pts}</td><td>${mv}</td>`;
     tb.appendChild(tr);
