@@ -14,7 +14,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="claude:search" content="Interactive Israeli Premier League (Ligat Ha'Al) 2026/27 standings simulator in Hebrew. The page shows the league table with games, wins, draws, losses, goals, points and position changes, and lists the remaining regular-season rounds. Pick a home win, draw or away win for each match and the table recalculates up to the playoff split, with the top six or the bottom six in a bar at the bottom while picking. Picks can be shared as a link. A football table predictor.">
+<meta name="claude:search" content="Interactive Israeli Premier League (Ligat Ha'Al) 2026/27 standings simulator in Hebrew. The page shows the league table with games, wins, draws, losses, goals, points and position changes, and lists the remaining regular-season rounds. Pick a home win, draw or away win for each match and the table recalculates up to the playoff split, with the top, middle or bottom six in a bar at the bottom while picking. Picks can be shared as a link. A football table predictor.">
 <style>
   :root{
     --bg:#f3f5f9; --card:#fff; --ink:#1a2233; --muted:#6b7487;
@@ -82,7 +82,7 @@
     .tm{font-size:.85rem;padding:6px}
     .dr{min-width:52px}
   }
-  /* שש הראשונות או שש האחרונות, צמוד למטה בזמן הבחירה */
+  /* שש קבוצות מהצמרת, מהאמצע או מהתחתית, צמוד למטה בזמן הבחירה */
   .tbl{position:relative}
   #mid{position:absolute;top:45%;width:1px;height:1px}
   #bar{position:fixed;inset:auto 0 0 0;z-index:40;pointer-events:none;transform:translateY(110%);visibility:hidden;transition:transform .25s,visibility .25s}
@@ -95,6 +95,7 @@
   #top6 span{flex:1 1 0;max-width:140px;padding:7px 2px;text-align:center;font-size:.75rem;line-height:1.25;white-space:nowrap}
   @media (max-width:350px){ #top6 span{font-size:.68rem} }
   #top6 span+span{border-right:1px solid rgba(255,255,255,.2)}
+  #top6 span.line{border-right:3px solid #fff}
   #top6 b{display:block;font-size:1rem;font-variant-numeric:tabular-nums}
   #top6 .new{animation:lit 1.2s}
   @keyframes lit{0%,40%{background:rgba(255,255,255,.35)}}
@@ -169,7 +170,7 @@
   <div id="rounds"></div>
 </div>
 <div id="bar">
-  <div id="ends" role="group" aria-label="מה להציג בשורה"><button type="button" data-end="top">צמרת</button><button type="button" data-end="low">תחתית</button></div>
+  <div id="ends" role="group" aria-label="מה להציג בשורה"><button type="button" data-end="top">צמרת</button><button type="button" data-end="mid">אמצע</button><button type="button" data-end="low">תחתית</button></div>
   <button type="button" id="top6" title="חזרה לטבלה"></button>
 </div>
 
@@ -345,14 +346,15 @@ function renderTable(){
   renderTop6(rows);
 }
 
-let last6 = null, low = false;
-try { low = localStorage.getItem(KEY+"-bar")==="low"; } catch(e){}
+const FROM = {top:0, mid:3, low:8};          /* אמצע: שלוש קבוצות מכל צד של קו הפלייאוף */
+let last6 = null, end = "top";
+try { const e = localStorage.getItem(KEY+"-bar"); if(e in FROM) end = e; } catch(e){}
 function renderTop6(rows){
-  const from = low ? rows.length-6 : 0, six = rows.slice(from, from+6);
+  const from = FROM[end], six = rows.slice(from, from+6);
   $("top6").innerHTML = six.map((r,i)=>
-    `<span class="${last6 && last6[i]!==r.name ? "new" : ""}">${from+i+1}. ${r.name.replace("קרית שמונה",'ק"ש').replace(" ","<br>")}<b>${r.pts}</b></span>`).join("");
+    `<span class="${last6 && last6[i]!==r.name ? "new" : ""}${i && from+i===6 ? " line" : ""}">${from+i+1}. ${r.name.replace("קרית שמונה",'ק"ש').replace(" ","<br>")}<b>${r.pts}</b></span>`).join("");
   last6 = six.map(r=>r.name);
-  document.querySelectorAll("#ends button").forEach(b=>b.setAttribute("aria-pressed", (b.dataset.end==="low")===low));
+  document.querySelectorAll("#ends button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.end===end));
 }
 
 let cur = 0;
@@ -404,8 +406,8 @@ document.addEventListener("click",e=>{
   else if(b.id==="toastX"){ $("toast").classList.remove("show"); return; }
   else if(b.id==="top6"){ $("tbl").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"}); return; }
   else if(b.dataset.end){
-    low = b.dataset.end==="low"; last6 = null;
-    try{ localStorage.setItem(KEY+"-bar", b.dataset.end); }catch(e){}
+    end = b.dataset.end; last6 = null;
+    try{ localStorage.setItem(KEY+"-bar", end); }catch(e){}
     renderTop6(compute()); return;
   }
   else if(b.id==="share"){ share(); return; }
