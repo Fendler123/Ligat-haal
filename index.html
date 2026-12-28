@@ -91,11 +91,24 @@
   #toast span{font-size:.9rem;opacity:.95}
   #toast button{position:absolute;top:8px;left:8px;width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,255,255,.2);color:#fff;font-size:1rem}
   @media (prefers-reduced-motion: reduce){ .bal{display:none} #toast{transition:none} }
+  /* הפתעה: ביתר בפלייאוף התחתון */
+  .down{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:99px;background:#6b7487;color:#fff;font-size:.7rem;font-weight:600;vertical-align:1px;white-space:nowrap}
+  tr.btr.shake td{animation:shake .6s ease 2}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+  .cf{position:absolute;top:-20px;width:9px;height:15px;border-radius:2px;animation:fall var(--t) linear var(--d) forwards}
+  @keyframes fall{to{transform:translate(var(--x),110vh) rotate(var(--r))}}
+  #toast2{position:fixed;bottom:16px;left:50%;transform:translate(-50%,170%);z-index:60;width:min(92vw,440px);background:#1a1a1a;color:#fff;border:3px solid #d71920;border-radius:14px;padding:14px 18px 14px 44px;box-shadow:0 10px 30px rgba(0,0,0,.3);transition:transform .5s cubic-bezier(.2,1.4,.4,1);pointer-events:auto}
+  #toast2.show{transform:translate(-50%,0)}
+  #toast2 b{display:block;font-size:1.05rem;margin-bottom:2px;color:#ff5a52}
+  #toast2 span{font-size:.9rem}
+  #toast2 button{position:absolute;top:8px;left:8px;width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,255,255,.15);color:#fff;font-size:1rem}
+  @media (prefers-reduced-motion: reduce){ .cf{display:none} tr.btr.shake td{animation:none} #toast2{transition:none} }
 </style>
 </head>
 <body>
 <div id="fx"></div>
 <div id="toast" role="status" aria-live="polite"><button type="button" id="toastX" aria-label="סגירה">×</button><b>הפועל תל אביב מבטיחה את המקום הראשון!</b><span>אף קבוצה כבר לא יכולה לעקוף אותה עד סיום העונה הסדירה. עכשיו לפלייאוף.</span></div>
+<div id="toast2" role="status" aria-live="polite"><button type="button" id="toast2X" aria-label="סגירה">×</button><b>ביתר ירושלים בפלייאוף התחתון!</b><span>גם אם תנצח בכל המשחקים שנשארו, היא כבר לא תגיע לשישייה העליונה. חג שמח לאוהדי הפועל.</span></div>
 <div class="wrap">
   <h1>ליגת העל — סימולטור טבלה</h1>
   <p class="sub" id="asof"></p>
@@ -188,8 +201,37 @@ function celebrate(){
   }
   clearTimeout(celebrate.fx); celebrate.fx=setTimeout(()=>fx.innerHTML="",8500);
 }
+const BTR='בית"ר ירושלים';
+let wasOut=null;
+function btrOut(rows){
+  const me=rows.find(r=>r.name===BTR); if(!me) return false;
+  const max=me.pts+3*(remainingGames()[BTR]||0);
+  return rows.filter(r=>r.name!==BTR && r.pts>max).length>=6;
+}
+function confetti(){
+  const t=document.getElementById("toast2"); t.classList.add("show");
+  clearTimeout(confetti.tm); confetti.tm=setTimeout(()=>t.classList.remove("show"),7000);
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const fx=document.getElementById("fx");
+  const cols=["#d71920","#ffffff","#1a1a1a","#ff5a52"];
+  for(let i=0;i<90;i++){
+    const c=document.createElement("div"); c.className="cf";
+    c.style.left=(Math.random()*100)+"%"; c.style.background=cols[i%4];
+    if(i%4===1) c.style.boxShadow="0 0 0 1px #ccc";
+    c.style.setProperty("--t",(2.8+Math.random()*2)+"s");
+    c.style.setProperty("--d",(Math.random()*1.5)+"s");
+    c.style.setProperty("--x",((Math.random()-.5)*160)+"px");
+    c.style.setProperty("--r",(Math.random()*900-450)+"deg");
+    fx.appendChild(c);
+  }
+  clearTimeout(confetti.fx); confetti.fx=setTimeout(()=>fx.querySelectorAll(".cf").forEach(e=>e.remove()),5500);
+}
 function renderTable(){
   const rows = compute();
+  const out = btrOut(rows);
+  const boom = wasOut===false && out;
+  if(boom) confetti();
+  wasOut = out;
   const locked = htaLocked(rows);
   if(wasLocked===false && locked) celebrate();
   wasLocked = locked;
@@ -200,8 +242,9 @@ function renderTable(){
     tr.className = pos<=6 ? "champ" : "rel";
     if(pos===6) tr.classList.add("cut");
     if(locked && r.name===HTA) tr.classList.add("hta");
+    if(out && r.name===BTR){ tr.classList.add("btr"); if(boom) tr.classList.add("shake"); }
     const mv = diff>0?`<span class="mv up">▲${diff}</span>`:diff<0?`<span class="mv down">▼${-diff}</span>`:`<span class="mv same">—</span>`;
-    tr.innerHTML = `<td class="team"><span class="pos">${pos}</span>${r.name}${locked && r.name===HTA?'<span class="lock">מקום 1 מובטח</span>':""}${r.ded?` <span class="ded">(<bdi dir="ltr">−${r.ded}</bdi>)</span>`:""}</td>
+    tr.innerHTML = `<td class="team"><span class="pos">${pos}</span>${r.name}${locked && r.name===HTA?'<span class="lock">מקום 1 מובטח</span>':""}${out && r.name===BTR?'<span class="down">פלייאוף תחתון</span>':""}${r.ded?` <span class="ded">(<bdi dir="ltr">−${r.ded}</bdi>)</span>`:""}</td>
       <td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td>
       <td dir="ltr" style="white-space:nowrap">${r.gf}-${r.ga}</td><td class="pts">${r.pts}</td><td>${mv}</td>`;
     tb.appendChild(tr);
@@ -238,6 +281,8 @@ document.addEventListener("click",e=>{
     if(!picks[id]) delete picks[id];
   } else if(b.dataset.clear!==undefined){
     Object.keys(picks).forEach(k=>{ if(k.startsWith(b.dataset.clear+"-")) delete picks[k]; });
+  } else if(b.id==="toast2X"){
+    document.getElementById("toast2").classList.remove("show"); return;
   } else if(b.id==="toastX"){
     document.getElementById("toast").classList.remove("show"); return;
   } else if(b.dataset.nav){
