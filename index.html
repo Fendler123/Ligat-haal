@@ -284,12 +284,6 @@ function celebrate(){
 }
 const BTR='בית"ר ירושלים';
 let wasOut=null;
-function btrOut(rows){
-  const me=rows.find(r=>r.name===BTR); if(!me) return false;
-  if(!DATA.rounds.length) return rows.indexOf(me)>=6;
-  const max=me.pts+3*(remainingGames()[BTR]||0);
-  return rows.filter(r=>r.name!==BTR && r.pts>max).length>=6;
-}
 function confetti(){
   const t=document.getElementById("toast2"); t.classList.add("show");
   clearTimeout(confetti.tm); confetti.tm=setTimeout(()=>t.classList.remove("show"),7000);
@@ -308,21 +302,90 @@ function confetti(){
   }
   clearTimeout(confetti.fx); confetti.fx=setTimeout(()=>fx.querySelectorAll(".cf").forEach(e=>e.remove()),5500);
 }
+/* ===== מי הבטיחה מתמטית =====
+   מחפשים תרחיש אחד אפשרי, משחק אחר משחק, ששולל את ההבטחה. אם אין כזה, המקום מובטח.
+   שוויון בנקודות לא נחשב הבטחה, כי הפרש השערים עוד יכול להשתנות. */
+let steps = 0;                                  /* תקרה לחיפוש; אם נגמרה, פשוט אין תג */
+const MAX_STEPS = 30000;
+
+/* משחקים בין קבוצות החבורה בלבד. need: כמה נקודות כל אחת חייבת להשיג מהם. האם כולן יכולות יחד? */
+function canReach(games, need, seen=new Set()){
+  if(++steps > MAX_STEPS) return true;
+  need = need.slice();
+  for(let done; (done = games.findIndex(([a,b])=>need[a]<=0 || need[b]<=0)) >= 0; ){
+    const [a,b] = games[done];                  /* מי שכבר השיגה מספיק מפסידה, והיריבה מרוויחה */
+    if(need[a]<=0) need[b]-=3; else need[a]-=3;
+    games = games.filter((g,i)=>i!==done);
+  }
+  const cnt = need.map((n,i)=>games.filter(g=>g.includes(i)).length);
+  if(need.some((n,i)=>n > 3*cnt[i])) return false;
+  if(!games.length) return true;
+  if(need.reduce((s,n)=>s+Math.max(0,n),0) > 3*games.length) return false;
+  return branch(games, need, seen, cnt.map((c,i)=>c ? 3*c-need[i] : Infinity), canReach);
+}
+/* room: כמה נקודות לכל היותר כל אחת יכולה לצבור מהם. האם כולן יכולות להישאר מתחת? */
+function canStay(games, room, seen=new Set()){
+  if(++steps > MAX_STEPS) return true;
+  if(room.some(r=>r<0)) return false;
+  for(let i; ; ){
+    const cnt = room.map((r,j)=>games.filter(g=>g.includes(j)).length);
+    i = room.findIndex((r,j)=>cnt[j] && r >= 3*cnt[j]);
+    if(i>=0){ games = games.filter(g=>!g.includes(i)); continue; }   /* יש לה מקום לנצח בכולם */
+    if(!games.length) return true;
+    if(room.reduce((s,r,j)=>s+(cnt[j]?r:0),0) < 2*games.length) return false;
+    return branch(games, room, seen, room.map((r,j)=>cnt[j] ? r : Infinity), canStay);
+  }
+}
+function branch(games, pts, seen, slack, next){
+  const key = games.join(";")+"|"+pts; if(seen.has(key)) return false;
+  const tight = slack.indexOf(Math.min(...slack)), at = games.findIndex(g=>g.includes(tight));
+  const [a,b] = games[at], rest = games.filter((g,i)=>i!==at);
+  for(const [x,y] of [[1,1],[3,0],[0,3]]){
+    const n = pts.slice(); n[a]-=x; n[b]-=y;
+    if(next(rest, n, seen)) return true;
+  }
+  seen.add(key); return false;
+}
+function anyGroup(list, k, test, from=0, group=[]){
+  if(group.length===k) return test(group);
+  for(let i=from; i<=list.length-(k-group.length); i++)
+    if(anyGroup(list, k, test, i+1, [...group, list[i]])) return true;
+  return false;
+}
+/* pts: נקודות לכל קבוצה, games: המשחקים שנשארו כזוגות של מספרי קבוצות */
+function playoffOf(t, pts, games){
+  const cnt = pts.map((p,i)=>games.filter(g=>g.includes(i)).length);
+  const others = pts.map((p,i)=>i).filter(i=>i!==t);
+  const inner = group => games.filter(([a,b])=>group.includes(a) && group.includes(b)).map(([a,b])=>[group.indexOf(a),group.indexOf(b)]);
+  const max = i => pts[i]+3*cnt[i];
+
+  /* עליון: היא מפסידה הכול, ומחפשים 6 אחרות שמגיעות לנקודות שלה */
+  steps = 0;
+  const chasing = others.filter(i=>max(i)>=pts[t]).sort((a,b)=>max(b)-max(a));
+  if(!anyGroup(chasing, 6, group=>{
+    const g = inner(group);
+    return canReach(g, group.map((i,k)=>pts[t]-pts[i]-3*(cnt[i]-g.filter(x=>x.includes(k)).length)));
+  })) return "up";
+
+  /* תחתון: היא מנצחת בכול, ומחפשים 8 אחרות שנשארות לכל היותר בנקודות שלה */
+  steps = 0;
+  const below = others.filter(i=>pts[i]<=max(t)).sort((a,b)=>pts[a]-pts[b]);
+  if(!anyGroup(below, 8, group=>canStay(inner(group), group.map(i=>max(t)-pts[i])))) return "down";
+  return "";
+}
 function playoffStatus(rows){
-  const left=remainingGames(), st={};
-  rows.forEach((t,i)=>{
-    if(!DATA.rounds.length){ st[t.name]= i<6 ? "up" : "down"; return; }
-    const max=t.pts+3*(left[t.name]||0);
-    const threats=rows.filter(r=>r.name!==t.name && r.pts+3*(left[r.name]||0)>=t.pts).length;
-    const above=rows.filter(r=>r.name!==t.name && r.pts>max).length;
-    st[t.name]= threats<=5 ? "up" : above>=6 ? "down" : "";
-  });
+  const st = {};
+  if(!DATA.rounds.length){ rows.forEach((r,i)=>st[r.name] = i<6 ? "up" : "down"); return st; }
+  const at = {}; rows.forEach((r,i)=>at[r.name]=i);
+  const games = DATA.rounds.flatMap(rd=>rd.matches).filter(m=>!picks[keyOf(m)]).map(m=>[at[m.home],at[m.away]]);
+  const pts = rows.map(r=>r.pts);
+  rows.forEach((r,i)=>st[r.name] = playoffOf(i, pts, games));
   return st;
 }
 function renderTable(){
   const rows = compute();
   const st = playoffStatus(rows);
-  const out = btrOut(rows);
+  const out = st[BTR]==="down";
   const boom = wasOut===false && out;
   if(boom) confetti();
   wasOut = out;
