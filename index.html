@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>סימולטור ליגת העל</title>
+<meta name="claude:search" content="Interactive Israeli Premier League (Ligat Ha'Al) 2026/27 standings simulator in Hebrew. The page shows the league table with games, wins, draws, losses, goals, points and position changes, and lists the remaining regular-season rounds. Pick a home win, draw or away win for each match and the table recalculates up to the playoff split. A football table predictor.">
+<style>
+  :root{
+    --bg:#f3f5f9; --card:#fff; --ink:#1a2233; --muted:#6b7487;
+    --head:#24497e; --head-ink:#fff; --line:#e3e7ee;
+    --up:#1f8a4c; --down:#c0392b; --sel:#24497e; --champ:#e8f0fb; --rel:#fbeceb;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme=light]){ --bg:#11151c; --card:#1a2029; --ink:#e7ebf2; --muted:#98a2b3;
+      --head:#2b5592; --line:#2a323e; --champ:#1c2a40; --rel:#3a2224; --sel:#4a7fd0; }
+  }
+  :root[data-theme=dark]{--bg:#11151c; --card:#1a2029; --ink:#e7ebf2; --muted:#98a2b3;
+      --head:#2b5592; --line:#2a323e; --champ:#1c2a40; --rel:#3a2224; --sel:#4a7fd0;}
+  *{box-sizing:border-box;min-width:0}
+  .scroll{overflow-x:auto}
+  body{margin:0;font-family:system-ui,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  .wrap{max-width:860px;margin:0 auto;padding:20px 14px 60px}
+  h1{font-size:1.5rem;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:.9rem;margin:0 0 18px}
+  .card{background:var(--card);border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:22px}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  thead th{background:var(--head);color:var(--head-ink);font-weight:600;padding:12px 6px;font-size:.95rem;white-space:nowrap}
+  td{padding:9px 6px;border-top:1px solid var(--line);text-align:center}
+  td.team{text-align:right;font-weight:600;white-space:nowrap}
+  td.team .pos{display:inline-block;width:1.6em;color:var(--muted);font-weight:500}
+  td.pts{font-weight:700}
+  tr.champ td{background:var(--champ)}
+  tr.cut td{border-bottom:3px solid var(--head)}
+  tr.rel td{background:var(--rel)}
+  .mv{font-weight:700;font-size:.85rem}
+  .mv.up{color:var(--up)} .mv.down{color:var(--down)} .mv.same{color:var(--muted)}
+  .ded{color:var(--down);font-size:.75rem;font-weight:500}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;padding:10px 12px;font-size:.82rem;color:var(--muted)}
+  .legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-left:6px;vertical-align:-2px}
+  .legend .l1::before{background:var(--champ);border:1px solid var(--head)}
+  .legend .l2::before{background:var(--rel);border:1px solid var(--down)}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+  button{font:inherit;cursor:pointer}
+  .btn{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:8px;font-size:.88rem}
+  .btn:hover{border-color:var(--sel)}
+  h2{font-size:1.2rem;margin:26px 0 10px}
+  .round h3{margin:0;padding:10px 14px;background:var(--head);color:var(--head-ink);font-size:1rem;display:flex;justify-content:space-between;align-items:center}
+  .round h3 button{background:transparent;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:6px;padding:3px 8px;font-size:.78rem}
+  .nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}
+  .nav .btn{min-height:44px;padding:8px 14px}
+  .nav .btn:disabled{opacity:.4;cursor:default}
+  .nav .cnt{color:var(--muted);font-size:.88rem;text-align:center}
+  .match{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;gap:8px;padding:9px 12px;border-top:1px solid var(--line)}
+  .tm,.dr{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;min-height:44px;padding:8px 10px;font-weight:600;font-size:.95rem}
+  .tm:hover,.dr:hover{border-color:var(--sel)}
+  .tm.on{background:var(--up);border-color:var(--up);color:#fff}
+  .dr{font-weight:500;font-size:.85rem;min-width:64px}
+  .dr.on{background:var(--sel);border-color:var(--sel);color:#fff}
+  .tm .ha{display:block;font-size:.72rem;font-weight:400;opacity:.7}
+  .played{color:var(--muted);font-size:.85rem;text-align:center;min-width:120px}
+  .note{font-size:.82rem;color:var(--muted)}
+  @media (max-width:560px){
+    thead th,td{padding:8px 3px;font-size:.8rem}
+    .match{padding:8px}
+    .tm{font-size:.85rem;padding:6px}
+    .dr{min-width:52px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ליגת העל — סימולטור טבלה</h1>
+  <p class="sub" id="asof"></p>
+
+  <div class="toolbar">
+    <button class="btn" id="resetAll">איפוס כל הבחירות</button>
+    <button class="btn" id="favAll">מילוי: הבית מנצחת בכל המשחקים</button>
+  </div>
+
+  <div class="card">
+    <div class="scroll"><table>
+      <thead><tr>
+        <th style="text-align:right;padding-right:14px">קבוצה</th>
+        <th>מש</th><th>נצחונות</th><th>תיקו</th><th>הפסדים</th>
+        <th>שערים</th><th>נקודות</th><th>מיקומים</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table></div>
+    <div class="legend"><span class="l1">פלייאוף עליון (מקומות 1–6)</span><span class="l2">פלייאוף תחתון (מקומות 7–14)</span><span>מיקומים = שינוי מול הטבלה הנוכחית</span></div>
+  </div>
+
+  <h2>המחזורים הקרובים — עד סיום העונה הסדירה</h2>
+  <p class="note">לחצו על שם הקבוצה המנצחת, או על "תיקו" באמצע, והטבלה תתעדכן. ניצחון שווה 3 נקודות ותיקו נקודה אחת. מאחר שלא נבחרת תוצאה מדויקת, הפרש השערים לא משתנה. הבחירות נשמרות בדפדפן.</p>
+  <div id="rounds"></div>
+</div>
+
+<script>
+/* ===== נתונים ===== */
+const DATA = {"season": "2026-27", "asof": "עונת 2026/27 · הטבלה נכונה לסיום מחזור 15 (21/12/2026) · מקור: וואלה ספורט · לעירוני טבריה הופחתו 9 נקודות", "table": [{"name": "מכבי תל אביב", "p": 15, "w": 11, "d": 4, "l": 0, "gf": 40, "ga": 12, "ded": 0}, {"name": "הפועל תל אביב", "p": 15, "w": 9, "d": 3, "l": 3, "gf": 27, "ga": 11, "ded": 0}, {"name": "הפועל באר שבע", "p": 15, "w": 9, "d": 2, "l": 4, "gf": 28, "ga": 21, "ded": 0}, {"name": "מכבי נתניה", "p": 15, "w": 7, "d": 5, "l": 3, "gf": 27, "ga": 15, "ded": 0}, {"name": "מכבי חיפה", "p": 15, "w": 8, "d": 1, "l": 6, "gf": 27, "ga": 24, "ded": 0}, {"name": "בית\"ר ירושלים", "p": 15, "w": 7, "d": 4, "l": 4, "gf": 21, "ga": 19, "ded": 0}, {"name": "בני סכנין", "p": 15, "w": 4, "d": 8, "l": 3, "gf": 11, "ga": 10, "ded": 0}, {"name": "הפועל חיפה", "p": 15, "w": 4, "d": 5, "l": 6, "gf": 18, "ga": 26, "ded": 0}, {"name": "מכבי פתח תקוה", "p": 15, "w": 4, "d": 4, "l": 7, "gf": 22, "ga": 29, "ded": 0}, {"name": "הפועל רמת גן", "p": 15, "w": 4, "d": 1, "l": 10, "gf": 12, "ga": 26, "ded": 0}, {"name": "עירוני קרית שמונה", "p": 15, "w": 3, "d": 3, "l": 9, "gf": 12, "ga": 21, "ded": 0}, {"name": "הפועל פתח תקוה", "p": 15, "w": 3, "d": 3, "l": 9, "gf": 11, "ga": 24, "ded": 0}, {"name": "הפועל ירושלים", "p": 15, "w": 2, "d": 5, "l": 8, "gf": 18, "ga": 29, "ded": 0}, {"name": "עירוני טבריה", "p": 15, "w": 3, "d": 6, "l": 6, "gf": 15, "ga": 22, "ded": 9}], "rounds": [{"round": 16, "date": "29/12–30/12/2026", "matches": [{"home": "עירוני טבריה", "away": "מכבי פתח תקוה"}, {"home": "עירוני קרית שמונה", "away": "הפועל ירושלים"}, {"home": "הפועל פתח תקוה", "away": "מכבי חיפה"}, {"home": "בית\"ר ירושלים", "away": "בני סכנין"}, {"home": "הפועל חיפה", "away": "מכבי נתניה"}, {"home": "הפועל רמת גן", "away": "הפועל תל אביב"}, {"home": "מכבי תל אביב", "away": "הפועל באר שבע"}]}, {"round": 17, "date": "02/01–04/01/2027", "matches": [{"home": "מכבי חיפה", "away": "עירוני קרית שמונה"}, {"home": "מכבי נתניה", "away": "הפועל רמת גן"}, {"home": "בני סכנין", "away": "הפועל חיפה"}, {"home": "הפועל ירושלים", "away": "עירוני טבריה"}, {"home": "מכבי פתח תקוה", "away": "בית\"ר ירושלים"}, {"home": "הפועל באר שבע", "away": "הפועל פתח תקוה"}, {"home": "הפועל תל אביב", "away": "מכבי תל אביב"}]}, {"round": 18, "date": "09/01/2027", "matches": [{"home": "הפועל ירושלים", "away": "מכבי פתח תקוה"}, {"home": "עירוני טבריה", "away": "מכבי חיפה"}, {"home": "עירוני קרית שמונה", "away": "הפועל באר שבע"}, {"home": "הפועל פתח תקוה", "away": "הפועל תל אביב"}, {"home": "מכבי תל אביב", "away": "מכבי נתניה"}, {"home": "הפועל רמת גן", "away": "בני סכנין"}, {"home": "הפועל חיפה", "away": "בית\"ר ירושלים"}]}, {"round": 19, "date": "16/01/2027", "matches": [{"home": "מכבי פתח תקוה", "away": "הפועל חיפה"}, {"home": "בית\"ר ירושלים", "away": "הפועל רמת גן"}, {"home": "בני סכנין", "away": "מכבי תל אביב"}, {"home": "מכבי נתניה", "away": "הפועל פתח תקוה"}, {"home": "הפועל תל אביב", "away": "עירוני קרית שמונה"}, {"home": "הפועל באר שבע", "away": "עירוני טבריה"}, {"home": "מכבי חיפה", "away": "הפועל ירושלים"}]}, {"round": 20, "date": "23/01/2027", "matches": [{"home": "מכבי חיפה", "away": "מכבי פתח תקוה"}, {"home": "הפועל ירושלים", "away": "הפועל באר שבע"}, {"home": "עירוני טבריה", "away": "הפועל תל אביב"}, {"home": "עירוני קרית שמונה", "away": "מכבי נתניה"}, {"home": "הפועל פתח תקוה", "away": "בני סכנין"}, {"home": "מכבי תל אביב", "away": "בית\"ר ירושלים"}, {"home": "הפועל רמת גן", "away": "הפועל חיפה"}]}, {"round": 21, "date": "30/01/2027", "matches": [{"home": "מכבי פתח תקוה", "away": "הפועל רמת גן"}, {"home": "הפועל חיפה", "away": "מכבי תל אביב"}, {"home": "בית\"ר ירושלים", "away": "הפועל פתח תקוה"}, {"home": "בני סכנין", "away": "עירוני קרית שמונה"}, {"home": "מכבי נתניה", "away": "עירוני טבריה"}, {"home": "הפועל תל אביב", "away": "הפועל ירושלים"}, {"home": "הפועל באר שבע", "away": "מכבי חיפה"}]}, {"round": 22, "date": "06/02/2027", "matches": [{"home": "הפועל באר שבע", "away": "מכבי פתח תקוה"}, {"home": "מכבי חיפה", "away": "הפועל תל אביב"}, {"home": "הפועל ירושלים", "away": "מכבי נתניה"}, {"home": "עירוני טבריה", "away": "בני סכנין"}, {"home": "עירוני קרית שמונה", "away": "בית\"ר ירושלים"}, {"home": "הפועל פתח תקוה", "away": "הפועל חיפה"}, {"home": "מכבי תל אביב", "away": "הפועל רמת גן"}]}, {"round": 23, "date": "13/02/2027", "matches": [{"home": "מכבי פתח תקוה", "away": "מכבי תל אביב"}, {"home": "הפועל רמת גן", "away": "הפועל פתח תקוה"}, {"home": "הפועל חיפה", "away": "עירוני קרית שמונה"}, {"home": "בית\"ר ירושלים", "away": "עירוני טבריה"}, {"home": "בני סכנין", "away": "הפועל ירושלים"}, {"home": "מכבי נתניה", "away": "מכבי חיפה"}, {"home": "הפועל תל אביב", "away": "הפועל באר שבע"}]}, {"round": 24, "date": "20/02/2027", "matches": [{"home": "הפועל תל אביב", "away": "מכבי פתח תקוה"}, {"home": "הפועל באר שבע", "away": "מכבי נתניה"}, {"home": "מכבי חיפה", "away": "בני סכנין"}, {"home": "הפועל ירושלים", "away": "בית\"ר ירושלים"}, {"home": "עירוני טבריה", "away": "הפועל חיפה"}, {"home": "עירוני קרית שמונה", "away": "הפועל רמת גן"}, {"home": "הפועל פתח תקוה", "away": "מכבי תל אביב"}]}, {"round": 25, "date": "27/02/2027", "matches": [{"home": "הפועל פתח תקוה", "away": "מכבי פתח תקוה"}, {"home": "מכבי תל אביב", "away": "עירוני קרית שמונה"}, {"home": "הפועל רמת גן", "away": "עירוני טבריה"}, {"home": "הפועל חיפה", "away": "הפועל ירושלים"}, {"home": "בית\"ר ירושלים", "away": "מכבי חיפה"}, {"home": "בני סכנין", "away": "הפועל באר שבע"}, {"home": "מכבי נתניה", "away": "הפועל תל אביב"}]}, {"round": 26, "date": "06/03/2027", "matches": [{"home": "מכבי פתח תקוה", "away": "מכבי נתניה"}, {"home": "הפועל תל אביב", "away": "בני סכנין"}, {"home": "הפועל באר שבע", "away": "בית\"ר ירושלים"}, {"home": "מכבי חיפה", "away": "הפועל חיפה"}, {"home": "הפועל ירושלים", "away": "הפועל רמת גן"}, {"home": "עירוני טבריה", "away": "מכבי תל אביב"}, {"home": "עירוני קרית שמונה", "away": "הפועל פתח תקוה"}]}]};
+
+/* ===== לוגיקה ===== */
+const KEY = "ligat-haal-picks-" + DATA.season;
+let picks = {};
+try { picks = JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e){}
+const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(picks)); }catch(e){} };
+
+function sortTable(rows){
+  return rows.slice().sort((a,b)=>
+    b.pts-a.pts || (b.gf-b.ga)-(a.gf-a.ga) || b.gf-a.gf || a.name.localeCompare(b.name,"he"));
+}
+function baseRows(){
+  return DATA.table.map(t=>({name:t.name,p:t.p,w:t.w,d:t.d,l:t.l,gf:t.gf,ga:t.ga,ded:t.ded||0,
+    pts:t.w*3+t.d-(t.ded||0)}));
+}
+const basePos = {};
+sortTable(baseRows()).forEach((r,i)=>basePos[r.name]=i+1);
+
+function compute(){
+  const rows = baseRows(); const by = {}; rows.forEach(r=>by[r.name]=r);
+  DATA.rounds.forEach((rd,ri)=>rd.matches.forEach((m,mi)=>{
+    const id = ri+"-"+mi; const pk = picks[id];
+    if(!pk) return;
+    const h=by[m.home], a=by[m.away]; if(!h||!a) return;
+    h.p++; a.p++;
+    if(pk==="H"){h.w++;a.l++;h.pts+=3;}
+    else if(pk==="A"){a.w++;h.l++;a.pts+=3;}
+    else {h.d++;a.d++;h.pts++;a.pts++;}
+  }));
+  return sortTable(rows);
+}
+
+function renderTable(){
+  const rows = compute();
+  const tb = document.getElementById("tbody"); tb.innerHTML="";
+  rows.forEach((r,i)=>{
+    const pos=i+1, diff=basePos[r.name]-pos;
+    const tr=document.createElement("tr");
+    tr.className = pos<=6 ? "champ" : "rel";
+    if(pos===6) tr.classList.add("cut");
+    const mv = diff>0?`<span class="mv up">▲${diff}</span>`:diff<0?`<span class="mv down">▼${-diff}</span>`:`<span class="mv same">—</span>`;
+    tr.innerHTML = `<td class="team"><span class="pos">${pos}</span>${r.name}${r.ded?` <span class="ded">(<bdi dir="ltr">−${r.ded}</bdi>)</span>`:""}</td>
+      <td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td>
+      <td dir="ltr">${r.gf}-${r.ga}</td><td class="pts">${r.pts}</td><td>${mv}</td>`;
+    tb.appendChild(tr);
+  });
+}
+
+let cur = 0;
+try { cur = Math.min(+localStorage.getItem(KEY+"-round")||0, DATA.rounds.length-1); } catch(e){}
+function renderRounds(){
+  const box=document.getElementById("rounds"); box.innerHTML="";
+  const ri=cur, rd=DATA.rounds[ri];
+  const nav=document.createElement("div"); nav.className="nav";
+  nav.innerHTML=`<button class="btn" data-nav="-1" ${ri===0?"disabled":""}>→ מחזור קודם</button>
+    <span class="cnt">${ri+1} מתוך ${DATA.rounds.length} מחזורים</span>
+    <button class="btn" data-nav="1" ${ri===DATA.rounds.length-1?"disabled":""}>מחזור הבא ←</button>`;
+  box.appendChild(nav);
+  const c=document.createElement("div"); c.className="card round";
+  c.innerHTML=`<h3><span>מחזור ${rd.round}${rd.date?` · <bdi dir="ltr">${rd.date}</bdi>`:""}</span><button data-clear="${ri}">נקה מחזור</button></h3>`;
+  rd.matches.forEach((m,mi)=>{
+    const id=ri+"-"+mi, pk=picks[id];
+    const row=document.createElement("div"); row.className="match";
+    row.innerHTML=`<button class="tm ${pk==="H"?"on":""}" data-id="${id}" data-v="H">${m.home}<span class="ha">בית</span></button>
+      <button class="dr ${pk==="D"?"on":""}" data-id="${id}" data-v="D">תיקו</button>
+      <button class="tm ${pk==="A"?"on":""}" data-id="${id}" data-v="A">${m.away}<span class="ha">חוץ</span></button>`;
+    c.appendChild(row);
+  });
+  box.appendChild(c);
+}
+
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.id){
+    const {id,v}=b.dataset; picks[id] = picks[id]===v ? undefined : v;
+    if(!picks[id]) delete picks[id];
+  } else if(b.dataset.clear!==undefined){
+    Object.keys(picks).forEach(k=>{ if(k.startsWith(b.dataset.clear+"-")) delete picks[k]; });
+  } else if(b.dataset.nav){
+    cur=Math.max(0,Math.min(DATA.rounds.length-1,cur+(+b.dataset.nav)));
+    try{ localStorage.setItem(KEY+"-round",cur); }catch(e){}
+    renderRounds(); return;
+  } else if(b.id==="resetAll"){ picks={}; }
+  else if(b.id==="favAll"){
+    DATA.rounds.forEach((rd,ri)=>rd.matches.forEach((m,mi)=>picks[ri+"-"+mi]="H"));
+  } else return;
+  save(); renderTable(); renderRounds();
+});
+
+document.getElementById("asof").textContent = DATA.asof;
+renderTable(); renderRounds();
+</script>
+</body>
+</html>
