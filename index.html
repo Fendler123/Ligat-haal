@@ -104,6 +104,8 @@
   #shared[hidden]{display:none}
   #shared .btn{flex:none}
   .toolbar .btn,#shared .btn{min-height:44px}
+  #resetAll.undo,#nextDown{background:var(--sel);border-color:var(--sel);color:#fff;font-weight:600}
+  #nextDown{display:block;width:100%;min-height:48px;margin-top:-8px;font-size:1rem}
   #shot{margin:0 0 14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);text-align:center;font-size:.9rem}
   #shot[hidden],#link[hidden]{display:none}
   #shot p{margin:0 0 10px}
@@ -446,7 +448,18 @@ function renderRounds(){
     c.appendChild(row);
   });
   box.appendChild(c);
+  if(ri<DATA.rounds.length-1) box.insertAdjacentHTML("beforeend", '<button class="btn" id="nextDown" data-nav="1">מחזור הבא ←</button>');
 }
+
+/* אחרי איפוס, אותו כפתור מציע לבטל אותו למשך כמה שניות */
+let erased = null, erasedTm;
+function offerUndo(old){
+  erased = old; clearTimeout(erasedTm);
+  $("resetAll").textContent = old ? "ביטול האיפוס" : "איפוס כל הבחירות";
+  $("resetAll").classList.toggle("undo", !!old);
+  if(old) erasedTm = setTimeout(()=>offerUndo(null), 10000);
+}
+const glide = el => el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
 
 /* התמונה לשיתוף: הטבלה לפי הבחירות, תמיד בצבעים הבהירים */
 function drawTable(){
@@ -514,7 +527,7 @@ document.addEventListener("click",e=>{
     DATA.rounds[b.dataset.clear].matches.forEach(m=>delete picks[keyOf(m)]);
   } else if(b.id==="toast2X"){ $("toast2").classList.remove("show"); return; }
   else if(b.id==="toastX"){ $("toast").classList.remove("show"); return; }
-  else if(b.id==="top6"){ $("tbl").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"}); return; }
+  else if(b.id==="top6"){ glide($("tbl")); return; }
   else if(b.dataset.end){
     end = b.dataset.end; last6 = null;
     try{ localStorage.setItem(KEY+"-bar", end); }catch(e){}
@@ -525,8 +538,12 @@ document.addEventListener("click",e=>{
   else if(b.dataset.nav){
     cur=Math.max(0,Math.min(DATA.rounds.length-1,cur+(+b.dataset.nav)));
     try{ localStorage.setItem(KEY+"-round",DATA.rounds[cur].round); }catch(e){}
-    renderRounds(); return;
-  } else if(b.id==="resetAll"){ picks={}; }
+    renderRounds(); if(b.id==="nextDown") glide($("rounds"));
+    return;
+  } else if(b.id==="resetAll"){
+    if(erased){ picks = {...erased, ...picks}; offerUndo(null); wasLocked = wasOut = null; }   /* בלי לחגוג שוב */
+    else if(Object.keys(picks).length){ offerUndo(picks); picks = {}; }
+  }
   else return;
   $("shot").hidden = true;
   save(); renderTable(); renderRounds();
@@ -537,7 +554,7 @@ function start(){
   const theirs = decode(location.hash);
   shared = !!theirs; picks = theirs || readOwn();
   $("shared").hidden = !shared; $("shot").hidden = true;
-  wasLocked = wasOut = last6 = null;
+  wasLocked = wasOut = last6 = null; offerUndo(null);
   renderTable(); renderRounds();
 }
 addEventListener("hashchange", start);
